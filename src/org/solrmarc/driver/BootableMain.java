@@ -76,7 +76,7 @@ public class BootableMain
         errorSolrErrOutFile = parser.accepts("solrerr", "File to write the solr documents for records with errors.(not yet implemented)").withRequiredArg().ofType( File.class );
         deleteRecordByIdFile = parser.accepts("del", "File to read list of document ids that are to be deleted").withRequiredArg().ofType( File.class );
         parser.accepts("debug", "non-multithreaded debug mode");
-        parser.acceptsAll(Arrays.asList( "solrURL", "u"), "URL of Remote Solr to use").withRequiredArg();
+        parser.acceptsAll(Arrays.asList( "solrURL", "url", "u"), "URL of Remote Solr to use, or stdout to print records, or devnull to discard them").withRequiredArg();
         parser.acceptsAll(Arrays.asList( "solrCommit"), "Whether to commit, true or false").withRequiredArg();
       //  parser.acceptsAll(Arrays.asList("print", "stdout"), "write output to stdout in user readable format").availableUnless("solrURL");
      //   parser.acceptsAll(Arrays.asList("null"), "discard all output, and merely show errors and warnings").availableUnless("solrURL");

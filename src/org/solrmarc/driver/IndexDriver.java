@@ -62,6 +62,10 @@ public class IndexDriver extends BootableMain
     protected long startTime;
     protected Thread shutdownSimulator = null;
 
+    /** Exit status returned when one or more records could not be sent to Solr. */
+    public static final int EXIT_SOLR_ERRORS = 7;
+    protected int exitCode = 0;
+
     /**
      * The main entry point of the SolrMarc indexing process. Typically called by the Boot class.
      *
@@ -71,6 +75,19 @@ public class IndexDriver extends BootableMain
     {
         IndexDriver driver = new IndexDriver(args);
         driver.execute();
+        if (driver.getExitCode() != 0)
+        {
+            System.exit(driver.getExitCode());
+        }
+    }
+
+    /**
+     * @return the exit status the indexing run should end with: 0 on success, or
+     *         EXIT_SOLR_ERRORS if one or more records could not be sent to Solr.
+     */
+    public int getExitCode()
+    {
+        return exitCode;
     }
 
     /**
@@ -408,6 +425,12 @@ public class IndexDriver extends BootableMain
         if (!indexer.viaInterrupt && indexer.errQ.size() > 0)
         {
             handleRecordErrors();
+        }
+        int solrErrors = indexer.getSolrErrorCount();
+        if (solrErrors > 0)
+        {
+            logger.error("" + solrErrors + " records could not be sent to Solr; exiting with status " + EXIT_SOLR_ERRORS);
+            exitCode = EXIT_SOLR_ERRORS;
         }
 
         if (!indexer.viaInterrupt && shutdownSimulator != null)

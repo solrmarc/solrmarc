@@ -30,6 +30,7 @@ import java.util.Map;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * The single-threaded reference implementation of the indexing process.
@@ -56,6 +57,8 @@ public class Indexer
     protected int trackOverallProgress = -1;
     protected int lastProgress = 0;
     private int cnts[] = new int[] { 0, 0, 0 };
+    /** Number of records that could not be sent to Solr. Shared with thread-safe copies of this Indexer. */
+    protected final AtomicInteger solrErrorCnt;
 
     EnumSet<eErrorHandleVal> errHandle = EnumSet.noneOf(eErrorHandleVal.class);
     public enum eErrorHandleVal
@@ -69,6 +72,7 @@ public class Indexer
         this.solrProxy = solrProxy;
         errQ = new LinkedBlockingQueue<RecordAndDoc>();
         delQ = new LinkedBlockingQueue<String>();
+        solrErrorCnt = new AtomicInteger(0);
         try {
             trackOverallProgress = Integer.parseInt(System.getProperty("solrmarc.track.progress", "-1"));
         }
@@ -88,6 +92,7 @@ public class Indexer
         this.solrProxy = toClone.solrProxy;
         this.errQ = toClone.errQ;
         this.delQ = toClone.delQ;
+        this.solrErrorCnt = toClone.solrErrorCnt;
         this.errHandle = toClone.errHandle;
     }
 
@@ -197,6 +202,15 @@ public class Indexer
     int[] getCounts()
     {
         return(cnts);
+    }
+
+    /**
+     * @return the number of records that could not be sent to Solr (e.g. because Solr rejected them,
+     *         or rejected the request for lack of valid credentials)
+     */
+    public int getSolrErrorCount()
+    {
+        return(solrErrorCnt.get());
     }
 
     public RecordAndCnt getRecord(MarcReader reader)
@@ -526,6 +540,7 @@ public class Indexer
 
     protected void singleRecordSolrError(RecordAndDoc recDoc, Exception e1, BlockingQueue<RecordAndDoc> errQ)
     {
+        solrErrorCnt.incrementAndGet();
         logger.error("Failed on single doc with id : " + recDoc.getRec().getControlNumber());
         if (e1 instanceof SolrRuntimeException && e1.getCause() instanceof SolrException)
         {
