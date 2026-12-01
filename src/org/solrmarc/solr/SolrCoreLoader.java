@@ -186,20 +186,26 @@ public class SolrCoreLoader
                     + "basic auth credentials. Try specifying a newer client via -solrjClassName, e.g. "
                     + "org.apache.solr.client.solrj.impl.Http2SolrClient$Builder");
             }
-            Class<?> superclass = httpsolrserver.getClass().getSuperclass();
-            if (superclass.getName().endsWith(".SolrServer"))
+            //  The client classes of the solrj versions have different parents:
+            //  SolrClient itself, BaseHttpSolrClient (Solr 9), HttpSolrClientBase
+            //  (Solr 10.0) or HttpSolrClient (Solr 10.1), which all extend
+            //  SolrClient.  Therefore search the whole class hierarchy for the
+            //  common base class instead of checking the name of the direct parent.
+            for (Class<?> superclass = httpsolrserver.getClass().getSuperclass(); superclass != null; superclass = superclass.getSuperclass())
             {
-                solrProxy = new SolrServerProxy(httpsolrserver);
-                return (solrProxy);
+                if (superclass.getName().endsWith(".SolrServer"))
+                {
+                    solrProxy = new SolrServerProxy(httpsolrserver);
+                    return (solrProxy);
+                }
+                if (superclass.getName().endsWith(".SolrClient"))
+                {
+                    solrProxy = new SolrClientProxy(httpsolrserver);
+                    return (solrProxy);
+                }
             }
-            if (superclass.getName().endsWith(".SolrClient")
-                || superclass.getName().endsWith(".BaseHttpSolrClient")
-                //  Solr 10 and later use HttpSolrClientBase as the parent of the client classes
-                || superclass.getName().endsWith(".HttpSolrClientBase")
-            ) {
-                solrProxy = new SolrClientProxy(httpsolrserver);
-                return (solrProxy);
-            }
+            throw new SolrRuntimeException("Error Specified solrj class name, found, but it isn't a SolrServer or a SolrClient: "
+                + httpsolrserver.getClass().getName());
         }
         catch (ClassNotFoundException e)
         {
@@ -217,7 +223,6 @@ public class SolrCoreLoader
         {
             throw new SolrRuntimeException("Error invoking solrj constructor with one String parameter", e);
         }
-        throw new SolrRuntimeException("Error Specified solrj class name, found, but it isn't a SolrServer or a SolrClient");
     }
 
     /**
