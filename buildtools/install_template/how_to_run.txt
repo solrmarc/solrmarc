@@ -21,7 +21,7 @@
 #    create index records based on the specification   index.properties
 #    and send the solr input documents to the solr index at URL  http://solr.machine.name:port/solr/core
 
-java -jar solrmarc_core_${version}.jar IndexDriver -config index.properties -url http://solr.machine.name:port/solr/core  marc_record.mrc
+java -jar solrmarc_core_${version}.jar IndexDriver -config index.properties -solrURL http://solr.machine.name:port/solr/core  marc_record.mrc
 
 
 # 2  To index multiple MARC record files.    
@@ -29,7 +29,7 @@ java -jar solrmarc_core_${version}.jar IndexDriver -config index.properties -url
 #    create index records based on the specification   index.properties
 #    and send the solr input documents to the solr index at URL  http://solr.machine.name:port/solr/core
 
-java -jar solrmarc_core_${version}.jar IndexDriver -config index.properties -url http://solr.machine.name:port/solr/core  marc_record1.mrc  marc_record2.mrc   marc_record3.mrc 
+java -jar solrmarc_core_${version}.jar IndexDriver -config index.properties -solrURL http://solr.machine.name:port/solr/core  marc_record1.mrc  marc_record2.mrc   marc_record3.mrc 
 
 
 # 3  To print the generated index records in a human readable form for debugging purposes
@@ -37,7 +37,7 @@ java -jar solrmarc_core_${version}.jar IndexDriver -config index.properties -url
 #    create index records based on the specification   index.properties
 #    and send the solr input documents   stdout
 
-java -jar solrmarc_core_${version}.jar IndexDriver -config index.properties -url stdout  marc_record.mrc
+java -jar solrmarc_core_${version}.jar IndexDriver -config index.properties -solrURL stdout  marc_record.mrc
 
 
 # 4  To use an additional set of index specification to extend or override those in index.properties
@@ -45,7 +45,7 @@ java -jar solrmarc_core_${version}.jar IndexDriver -config index.properties -url
 #    create index records based on the two specifications   index.properties and  additional.properties
 #    and send the solr input documents to the solr index at URL  http://solr.machine.name:port/solr/core
 
-java -jar solrmarc_core_${version}.jar IndexDriver -config index.properties;additional.properties -url http://solr.machine.name:port/solr/core  marc_record.mrc
+java -jar solrmarc_core_${version}.jar IndexDriver -config index.properties;additional.properties -solrURL http://solr.machine.name:port/solr/core  marc_record.mrc
 
 
 # 5  To have one directory containing the solrmarc_core jar and its required libs, and another with the local configuration
@@ -55,12 +55,20 @@ java -jar solrmarc_core_${version}.jar IndexDriver -config index.properties;addi
 #    Note the marcreader.properties file, the two index specification files, and any translation maps or beanshell scripts or custom java methods
 #       referenced in those two specification files could be found relative to either directory1 or directory2
 
-java -jar /directory1/solrmarc_core_${version}.jar IndexDriver -dir /directory2 -config index.properties;additional.properties -url http://solr.machine.name:port/solr/core  marc_record.mrc
+java -jar /directory1/solrmarc_core_${version}.jar IndexDriver -dir /directory2 -config index.properties;additional.properties -solrURL http://solr.machine.name:port/solr/core  marc_record.mrc
 
 # 6  To use the solrj libraries found in the your installation of Solr (rather than looking in the lib-solrj directory)
 #    This command will read the file   marc_record.mrc  
 #    create index records based on the two specifications   index.properties and  additional.properties
 #    and send the solr input documents to the solr index at URL  http://solr.machine.name:port/solr/core
 
-java -jar solrmarc_core_${version}.jar IndexDriver -config index.properties -solrj /solr/install/dir/dist/solrj-lib -url http://solr.machine.name:port/solr/core  marc_record.mrc
+java -jar solrmarc_core_${version}.jar IndexDriver -config index.properties -solrj /solr/install/dir/dist/solrj-lib -solrURL http://solr.machine.name:port/solr/core  marc_record.mrc
 
+
+
+# Exit status
+#    IndexDriver exits with status 0 when indexing completes normally.  If one or more records could not be sent
+#    to Solr (for example because Solr rejected them, or rejected the request because of missing or wrong
+#    -solrUser / -solrPassword credentials) it exits with status 7, so scripts and cron jobs can detect the failure.
+#    Problems found before indexing starts (unreadable configuration, invalid index specifications, unable to
+#    connect to Solr, etc.) exit with other non-zero statuses.
