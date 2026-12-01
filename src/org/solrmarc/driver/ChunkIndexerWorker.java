@@ -119,7 +119,10 @@ public class ChunkIndexerWorker implements Runnable
             {
                 logger.warn("Failed on chunk of "+inChunk+ " documents -- starting with id : "+firstDocId);
                 logger.info("   exception reported is: ", e);
-                int newChunkSize = inChunk / 4;
+                // Round up, so that the 4 sub-chunks cover every record in this chunk (the last
+                // sub-chunk may be smaller). Rounding down would silently drop the last
+                // (inChunk % 4) records, never sending them to Solr nor reporting them as errors.
+                int newChunkSize = (inChunk + 3) / 4;
                 Runnable subChunk[] = new Runnable[4];
 
                 for (int i = 0; i < 4; i++)
@@ -132,7 +135,7 @@ public class ChunkIndexerWorker implements Runnable
                         {
                             RecordAndDoc recDoc = recDocI.next();
                             newRecDoc.add(recDoc);
-                            String docID = controlNumOrDefault(recDoc.getRec(), "RecCnt_" + (newChunkSize * 4 + j));
+                            String docID = controlNumOrDefault(recDoc.getRec(), "RecCnt_" + (newChunkSize * i + j));
                             if (id1 == null) id1 = docID;
                             id2 = docID;
                         }
