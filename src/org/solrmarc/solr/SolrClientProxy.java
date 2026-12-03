@@ -25,6 +25,22 @@ public class SolrClientProxy extends SolrProxy
     Method delete;
     Method query;
 
+    private boolean closed = false;
+
+    /**
+     * Closes the solrj client (SolrClient implements Closeable), shutting down its
+     * thread pools. This matters for clients such as Solr 10.1's HttpJdkSolrClient,
+     * whose request-body executor uses non-daemon threads that would otherwise keep
+     * the JVM alive for 60 seconds after indexing has finished.
+     */
+    @Override
+    public synchronized void close()
+    {
+        if (closed) return;
+        closed = true;
+        invokeIfPresent(solrclient, "close");
+    }
+
     public SolrClientProxy(Object httpsolrclient)
     {
         this.solrclient = httpsolrclient;

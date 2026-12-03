@@ -29,6 +29,21 @@ public class SolrServerProxy extends SolrProxy
         this.solrserver = (SolrServer)httpsolrserver;
     }
 
+    private boolean closed = false;
+
+    /**
+     * Shuts down the (pre-SolrClient) solrj SolrServer, releasing its connections and
+     * threads. Older solrj versions may have no shutdown() method, in which case
+     * there is nothing to do.
+     */
+    @Override
+    public synchronized void close()
+    {
+        if (closed) return;
+        closed = true;
+        invokeIfPresent(solrserver, "shutdown");
+    }
+
     public int addDoc(RecordAndDoc recdoc)
     {
         int num = 0;

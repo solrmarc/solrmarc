@@ -419,6 +419,17 @@ public class IndexDriver extends BootableMain
             Runtime.getRuntime().removeShutdownHook(shutdownHook);
         }
         indexer.endProcessing();
+        // Indexing and the final commit are done: release the solrj client's connections
+        // and thread pools, so that non-daemon threads (e.g. those of Solr 10.1's
+        // HttpJdkSolrClient) don't keep the JVM alive after the run has finished.
+        try
+        {
+            solrProxy.close();
+        }
+        catch (SolrRuntimeException e)
+        {
+            logger.warn("Error closing connection to Solr", e);
+        }
 
         boolean perMethodReport = Boolean.parseBoolean(PropertyUtils.getProperty(readerProps, "solrmarc.method.report", "false"));
         reportResultsAndTime(numIndexed, startTime, endTime, indexer, (indexer.shuttingDown) ? false : perMethodReport);

@@ -50,4 +50,45 @@ public abstract class SolrProxy
 
     public abstract QueryResponse query(SolrQuery params);
 
+    /**
+     * Release any resources held by this proxy, such as the thread pools of an
+     * underlying solrj client. Called once indexing (including the final commit)
+     * is finished. Implementations must tolerate being called more than once.
+     * The default implementation has nothing to release.
+     */
+    public void close()
+    {
+    }
+
+    /**
+     * Reflectively invoke a no-argument method (such as close() or shutdown()) on a
+     * dynamically loaded solrj client, if it has one. A missing method is ignored,
+     * and any failure is reported as a SolrRuntimeException.
+     *
+     * @param client      the solrj client object
+     * @param methodName  the name of the public no-argument method to invoke
+     * @return true if the method existed and was invoked
+     */
+    protected static boolean invokeIfPresent(Object client, String methodName)
+    {
+        java.lang.reflect.Method method;
+        try
+        {
+            method = client.getClass().getMethod(methodName);
+        }
+        catch (NoSuchMethodException e)
+        {
+            return false;
+        }
+        try
+        {
+            method.invoke(client);
+            return true;
+        }
+        catch (Exception e)
+        {
+            Throwable cause = (e instanceof java.lang.reflect.InvocationTargetException) ? e.getCause() : e;
+            throw new SolrRuntimeException("Error calling " + methodName + "() on solrj client " + client.getClass().getName(), cause);
+        }
+    }
 }
