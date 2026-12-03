@@ -128,12 +128,14 @@ public class SolrCoreLoader
             if (httpsolrserverClass.getName().endsWith("Builder"))
             {
                 //  Newer solrj clients (such as the HttpJdkSolrClient of Solr 10) create
-                //  a pool of non-daemon threads by default.  Since SolrMarc never closes
-                //  the client explicitly, those threads would keep the JVM alive long
-                //  after the import is finished.  Ask the builder to use a pool of
-                //  daemon threads instead so the process can exit normally.  Builders
+                //  a pool of non-daemon threads by default, which would keep the JVM
+                //  alive if the client is not closed (e.g. when indexing is aborted).
+                //  Ask the builder to use a pool of daemon threads instead.  Builders
                 //  of older solrj versions have no such method, so skip this if it
-                //  is not available.
+                //  is not available.  Note this does NOT cover every pool: Solr 10.1's
+                //  HttpJdkSolrClient also has a separate, non-configurable request-body
+                //  executor, which is why IndexDriver closes the client (via
+                //  SolrProxy.close()) once indexing is finished.
                 try
                 {
                     Method withexecutor = httpsolrserverClass.getMethod("withExecutor", ExecutorService.class);
