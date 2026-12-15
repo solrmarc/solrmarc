@@ -136,7 +136,7 @@ public class IndexDriver extends BootableMain
                 String line;
                 while ((line = delReader.readLine()) != null)
                 {
-                    indexer.delQ.add(line.trim());
+                    indexer.recordAction(line.trim(), 0, true);
                 }
                 delReader.close();
             }

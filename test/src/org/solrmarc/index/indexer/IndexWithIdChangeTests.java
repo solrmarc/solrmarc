@@ -5,9 +5,8 @@ import org.mockito.Mockito;
 import org.mockito.ArgumentCaptor;
 import org.marc4j.MarcXmlReader;
 import org.solrmarc.driver.Indexer;
+import org.solrmarc.driver.ThreadedIndexer;
 import org.solrmarc.driver.RecordAndDoc;
-import org.solrmarc.index.indexer.ValueIndexerFactory;
-import org.solrmarc.index.indexer.MultiValueIndexer;
 import org.solrmarc.solr.SolrProxy;
 
 import java.io.IOException;
@@ -15,9 +14,6 @@ import java.io.BufferedInputStream;
 import java.io.FileInputStream;
 import java.io.InputStream;
 import java.util.List;
-import java.util.Collections;
-import java.util.concurrent.BlockingQueue;
-import java.lang.reflect.Field;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
@@ -59,11 +55,9 @@ public class IndexWithIdChangeTests
         assertEquals("in00005570501", documents.get(0).getRec().getControlNumber());
         assertEquals("in00005570501", documents.get(0).getDoc().getFieldValue("id"));
 
-        Field delQField = Indexer.class.getDeclaredField("delQ");
-        delQField.setAccessible(true);
-        BlockingQueue<String> delQ = (BlockingQueue<String>) delQField.get(indexer);
-        assertEquals(1, delQ.size());
-        assertEquals("in00006878693", delQ.peek());
+        List<String> pendingDeletes = indexer.getPendingDeletes();
+        assertEquals(1, pendingDeletes.size());
+        assertEquals("in00006878693", pendingDeletes.get(0));
     }
 
     @Test
@@ -85,11 +79,9 @@ public class IndexWithIdChangeTests
         assertEquals(1, documents.size());
         assertEquals("folio.in00005570501", documents.get(0).getDoc().getFieldValue("id"));
 
-        Field delQField = Indexer.class.getDeclaredField("delQ");
-        delQField.setAccessible(true);
-        BlockingQueue<String> delQ = (BlockingQueue<String>) delQField.get(indexer);
-        assertEquals(1, delQ.size());
-        assertEquals("folio.in00006878693", delQ.peek());
+        List<String> pendingDeletes = indexer.getPendingDeletes();
+        assertEquals(1, pendingDeletes.size());
+        assertEquals("folio.in00006878693", pendingDeletes.get(0));
     }
 
     @Test
@@ -110,10 +102,8 @@ public class IndexWithIdChangeTests
         assertEquals("in00005570501", documents.get(0).getRec().getControlNumber());
         assertNull(documents.get(0).getDoc().getFieldValue("id"));
 
-        Field delQField = Indexer.class.getDeclaredField("delQ");
-        delQField.setAccessible(true);
-        BlockingQueue<String> delQ = (BlockingQueue<String>) delQField.get(indexer);
-        assertEquals(1, delQ.size());
-        assertEquals("in00006878693", delQ.peek());
+        List<String> pendingDeletes = indexer.getPendingDeletes();
+        assertEquals(1, pendingDeletes.size());
+        assertEquals("in00006878693", pendingDeletes.get(0));
     }
 }

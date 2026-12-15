@@ -28,6 +28,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -49,7 +50,7 @@ public class Indexer
     protected final List<AbstractValueIndexer<?>> indexers;
     protected SolrProxy solrProxy;
     protected final BlockingQueue<RecordAndDoc> errQ;
-    protected final BlockingQueue<String> delQ;
+    protected final ConcurrentHashMap<String, RecordAction> lastActionById;
     protected boolean shuttingDown = false;
     protected boolean viaInterrupt = false;
     protected boolean isShutDown = false;
@@ -66,12 +67,22 @@ public class Indexer
         RETURN_ERROR_RECORDS, INDEX_ERROR_RECORDS;
     };
 
+    protected static final class RecordAction {
+        final int seq;
+        final boolean isDelete;
+
+        RecordAction(int seq, boolean isDelete) {
+            this.seq = seq;
+            this.isDelete = isDelete;
+        }
+    }
+
     public Indexer(final List<AbstractValueIndexer<?>> indexers, final SolrProxy solrProxy)
     {
         this.indexers = indexers;
         this.solrProxy = solrProxy;
         errQ = new LinkedBlockingQueue<RecordAndDoc>();
-        delQ = new LinkedBlockingQueue<String>();
+        lastActionById = new ConcurrentHashMap<String, RecordAction>();
         solrErrorCnt = new AtomicInteger(0);
         try {
             trackOverallProgress = Integer.parseInt(System.getProperty("solrmarc.track.progress", "-1"));
@@ -91,7 +102,7 @@ public class Indexer
         }
         this.solrProxy = toClone.solrProxy;
         this.errQ = toClone.errQ;
-        this.delQ = toClone.delQ;
+        this.lastActionById = toClone.lastActionById;
         this.solrErrorCnt = toClone.solrErrorCnt;
         this.errHandle = toClone.errHandle;
     }
@@ -272,7 +283,7 @@ public class Indexer
             else if (smie.getLevel() == SolrMarcIndexerException.DELETE)
             {
                 logger.info("Record will be Deleted " + (docIdStr != null ? docIdStr : "") + " " + idMessage + " (record count " + count + ")");
-                delQ.add(docIdStr);
+                recordAction(docIdStr, count, true);
                 return(null);
             }
             else if (smie.getLevel() == SolrMarcIndexerException.EXIT)
@@ -305,7 +316,19 @@ public class Indexer
             }
         }
         incrementCnt(1);
+        recordAction(extractDocId(recDoc), count, false);
         return(recDoc);
+    }
+
+    protected void recordAction(String docId, int seq, boolean isDelete) {
+        if (docId == null) return;
+        lastActionById.merge(docId, new RecordAction(seq, isDelete),
+            (existing, incoming) -> incoming.seq >= existing.seq ? incoming : existing);
+    }
+
+    protected String extractDocId(RecordAndDoc recDoc) {
+        Object docIdObj = (recDoc.doc != null) ? recDoc.doc.getFieldValue("id") : null;
+        return (docIdObj != null) ? docIdObj.toString() : recDoc.rec.getControlNumber();
     }
 
     protected SolrInputDocument combineDocWithErrors(SolrInputDocument[] documentParts, boolean includeErrors)
@@ -512,6 +535,19 @@ public class Indexer
         return recDoc;
     }
 
+    public List<String> getPendingDeletes()
+    {
+        List<String> idsToDelete = new ArrayList<>();
+        for (Map.Entry<String, RecordAction> entry : lastActionById.entrySet())
+        {
+            if (entry.getValue().isDelete)
+            {
+                idsToDelete.add(entry.getKey());
+            }
+        }
+        return idsToDelete;
+    }
+
     private eErrorSeverity levelToSeverity(eDataErrorLevel level)
     {
         switch (level) {
@@ -588,27 +624,22 @@ public class Indexer
     void endProcessing()
     {
         boolean  commitAtEnd = Boolean.parseBoolean(System.getProperty("solrmarc.commit.at.end", "true"));
-        if (delQ.size() > 0)
-        {
-            logger.info("Deleting "+delQ.size()+ " records ");
+        List<String> idsToDelete = getPendingDeletes();
+        if (!idsToDelete.isEmpty()) {
+            logger.info("Deleting " + idsToDelete.size() + " records");
         }
-        for (String recCtrlNum : delQ)
-        {
-          //  String recCtrlNum = recDoc.rec.getControlNumber();
+        for (String recCtrlNum : idsToDelete) {
             logger.debug("Deleting record " + (recCtrlNum != null ? recCtrlNum : ""));
-            try
-            {
+            try {
                 solrProxy.delete(recCtrlNum);
-            }
-            catch (SolrRuntimeException e)
-            {
-                // TODO Auto-generated catch block
+            } catch (SolrRuntimeException e) {
+                logger.error("Error deleting record " + recCtrlNum, e);
                 e.printStackTrace();
             }
         }
         try
         {
-            if ( commitAtEnd) {
+            if (commitAtEnd) {
                 logger.info("Committing updates to Solr");
                 solrProxy.commit(false);
             } else {   // mlevy
